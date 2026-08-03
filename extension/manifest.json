@@ -1,0 +1,33 @@
+{
+  "manifest_version": 3,
+  "name": "Twitch Threat Hub Sentinel",
+  "version": "1.0.0",
+  "description": "Real-time threat monitoring, threat risk highlighting, link unshortening, blur shields, and Quick-Panels for Twitch moderators.",
+  "permissions": [
+    "storage"
+  ],
+  "host_permissions": [
+    "*://*.twitch.tv/*",
+    "http://localhost:8000/*",
+    "http://127.0.0.1:8000/*",
+    "http://192.168.*:8000/*",
+    "http://10.*:8000/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "*://*.twitch.tv/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "css": [
+        "styles.css"
+      ],
+      "run_at": "document_end"
+    }
+  ],
+  "action": {
+    "default_title": "Twitch Threat Hub Admin Link"
+  }
+}

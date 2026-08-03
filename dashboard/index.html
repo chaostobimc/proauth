@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="de" class="h-full bg-slate-950 text-slate-100">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Twitch Threat Hub - Admin Dashboard</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        /* Custom scrollbar styling for modern dark UI */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+        .glow-red {
+            box-shadow: 0 0 15px rgba(239, 68, 68, 0.15);
+        }
+        .glow-green {
+            box-shadow: 0 0 15px rgba(34, 197, 94, 0.15);
+        }
+    </style>
+</head>
+<body class="flex flex-col h-screen overflow-hidden font-sans">
+
+    <!-- Top Navigation / Header -->
+    <header class="flex items-center justify-between px-6 py-4 border-b bg-slate-900 border-slate-800">
+        <div class="flex items-center gap-3">
+            <span class="flex h-3 w-3 relative">
+                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                <span class="relative inline-flex rounded-full h-3 w-3 bg-red-500"></span>
+            </span>
+            <h1 class="text-xl font-bold tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-red-500 via-orange-400 to-yellow-500">
+                TWITCH THREAT HUB
+            </h1>
+            <span class="px-2 py-0.5 text-xs font-semibold rounded bg-slate-800 text-slate-400 border border-slate-700">Pi 5 Silent Monitor</span>
+        </div>
+
+        <!-- Pi 5 System Resource Monitor -->
+        <div class="flex items-center gap-6">
+            <!-- CPU Load -->
+            <div class="flex flex-col">
+                <div class="flex justify-between text-xs text-slate-400 mb-1">
+                    <span>CPU</span>
+                    <span id="sys-cpu-text">0%</span>
+                </div>
+                <div class="w-24 bg-slate-800 rounded-full h-1.5 overflow-hidden">
+                    <div id="sys-cpu-bar" class="bg-indigo-500 h-1.5 transition-all duration-500" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <!-- RAM Usage -->
+            <div class="flex flex-col">
+                <div class="flex justify-between text-xs text-slate-400 mb-1">
+                    <span>RAM</span>
+                    <span id="sys-ram-text">0%</span>
+                </div>
+                <div class="w-24 bg-slate-800 rounded-full h-1.5 overflow-hidden">
+                    <div id="sys-ram-bar" class="bg-emerald-500 h-1.5 transition-all duration-500" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <!-- CPU Temperature -->
+            <div class="flex flex-col">
+                <div class="flex justify-between text-xs text-slate-400 mb-1">
+                    <span>TEMP</span>
+                    <span id="sys-temp-text">0.0 °C</span>
+                </div>
+                <div class="w-24 bg-slate-800 rounded-full h-1.5 overflow-hidden">
+                    <div id="sys-temp-bar" class="bg-amber-500 h-1.5 transition-all duration-500" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <!-- DB Metric Counter -->
+            <div class="hidden md:flex items-center gap-3 pl-4 border-l border-slate-800">
+                <div class="text-right">
+                    <p class="text-[10px] uppercase tracking-wider text-slate-500 font-bold">Threats Captured</p>
+                    <p class="text-sm font-semibold text-red-400" id="stat-flagged-count">0</p>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="flex flex-1 overflow-hidden">
+        <!-- Sidebar Controls -->
+        <section class="w-80 border-r bg-slate-900 border-slate-800 flex flex-col p-5 justify-between">
+            <div class="space-y-6">
+                <!-- Search Box -->
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">User Dossier Abfrage</label>
+                    <div class="relative">
+                        <input id="user-search-input" type="text" placeholder="Twitch Name oder ID..." 
+                               class="w-full bg-slate-950 border border-slate-800 rounded px-3 py-2 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition-colors">
+                        <button onclick="performUserSearch()" class="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-100">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                        </button>
+                    </div>
+                    <p id="search-error" class="text-xs text-red-400 mt-1 hidden"></p>
+                </div>
+
+                <!-- Live Filters -->
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Live-Feed Filter</label>
+                    <div class="flex flex-col gap-2" id="filter-buttons">
+                        <button onclick="setFilter('all')" data-filter="all" class="filter-btn active bg-slate-800 hover:bg-slate-700 text-slate-100 text-left px-3 py-2 text-xs rounded border border-slate-700 font-semibold flex items-center justify-between">
+                            <span>Alle Nachrichten</span>
+                            <span class="bg-slate-950 px-2 py-0.5 rounded text-[10px] text-slate-400" id="badge-all">0</span>
+                        </button>
+                        <button onclick="setFilter('flagged')" data-filter="flagged" class="filter-btn bg-slate-950 hover:bg-slate-800 text-slate-400 text-left px-3 py-2 text-xs rounded border border-transparent hover:border-slate-800 font-semibold flex items-center justify-between">
+                            <span class="text-orange-400">⚠️ Nur Geflaggt</span>
+                            <span class="bg-orange-950 text-orange-300 px-2 py-0.5 rounded text-[10px]" id="badge-flagged">0</span>
+                        </button>
+                        <button onclick="setFilter('doxxing')" data-filter="doxxing" class="filter-btn bg-slate-950 hover:bg-slate-800 text-slate-400 text-left px-3 py-2 text-xs rounded border border-transparent hover:border-slate-800 font-semibold flex items-center justify-between">
+                            <span class="text-red-400">🕵️‍♂️ Doxxing / Leak</span>
+                            <span class="bg-red-950 text-red-300 px-2 py-0.5 rounded text-[10px]" id="badge-doxxing">0</span>
+                        </button>
+                        <button onclick="setFilter('phishing')" data-filter="phishing" class="filter-btn bg-slate-950 hover:bg-slate-800 text-slate-400 text-left px-3 py-2 text-xs rounded border border-transparent hover:border-slate-800 font-semibold flex items-center justify-between">
+                            <span class="text-amber-400">🔗 Phishing / Links</span>
+                            <span class="bg-amber-950 text-amber-300 px-2 py-0.5 rounded text-[10px]" id="badge-phishing">0</span>
+                        </button>
+                        <button onclick="setFilter('toxic')" data-filter="toxic" class="filter-btn bg-slate-950 hover:bg-slate-800 text-slate-400 text-left px-3 py-2 text-xs rounded border border-transparent hover:border-slate-800 font-semibold flex items-center justify-between">
+                            <span class="text-pink-400">🤬 Hate-Speech & Toxic</span>
+                            <span class="bg-pink-950 text-pink-300 px-2 py-0.5 rounded text-[10px]" id="badge-toxic">0</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Threat Meter / Risk Pie Chart -->
+                <div class="bg-slate-950 p-4 rounded border border-slate-800 flex flex-col items-center">
+                    <p class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3 w-full text-center">Threat Meter (Ratio)</p>
+                    <div class="w-36 h-36 relative">
+                        <canvas id="threatChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Footer Meta -->
+            <div class="bg-slate-950 p-3 rounded border border-slate-800 text-center text-[10px] text-slate-500">
+                <p>Twitch Threat Hub v1.0.0</p>
+                <p class="mt-1">Raspberry Pi 5 Performance Engine</p>
+                <p id="connection-status" class="text-red-400 font-semibold mt-1">🔴 GETRENNT</p>
+            </div>
+        </section>
+
+        <!-- Live Feed Workspace -->
+        <section class="flex-1 flex flex-col overflow-hidden bg-slate-950">
+            <!-- Header of Live Feed -->
+            <div class="px-6 py-3 border-b border-slate-800 bg-slate-900 flex justify-between items-center">
+                <div class="flex items-center gap-2">
+                    <h2 class="text-sm font-bold uppercase tracking-wider text-slate-300">Live Threat Feed</h2>
+                    <span class="animate-pulse bg-red-500 text-slate-950 font-bold px-1.5 py-0.5 text-[9px] rounded-full uppercase">Realtime</span>
+                </div>
+                <div class="flex items-center gap-3">
+                    <button onclick="clearFeed()" class="text-xs text-slate-400 hover:text-slate-100 bg-slate-800 px-2 py-1 rounded hover:bg-slate-700 border border-slate-700 transition">
+                        Feed leeren
+                    </button>
+                </div>
+            </div>
+
+            <!-- Feed Messages Scroll Container -->
+            <div id="live-chat-feed" class="flex-1 overflow-y-auto p-6 space-y-3">
+                <!-- Message templates will be inserted here dynamically -->
+                <div class="flex flex-col items-center justify-center h-full text-slate-500" id="empty-feed-state">
+                    <svg class="w-12 h-12 mb-2 animate-bounce" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"></path></svg>
+                    <p class="text-sm">Warte auf eingehende Chat-Nachrichten über WebSockets...</p>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- User Dossier Modal (Pop-up) -->
+    <div id="dossier-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm hidden">
+        <div class="bg-slate-900 border border-slate-800 w-11/12 max-w-4xl rounded-lg overflow-hidden shadow-2xl flex flex-col max-h-[85vh]">
+            <!-- Modal Header -->
+            <div class="px-6 py-4 border-b border-slate-800 flex justify-between items-center bg-slate-900">
+                <div class="flex items-center gap-3">
+                    <span class="text-xl font-extrabold text-slate-100" id="modal-username">User Profile</span>
+                    <span id="modal-whitelist-badge" class="px-2 py-0.5 text-xs font-semibold rounded bg-emerald-950 text-emerald-300 border border-emerald-800">Whitelisted</span>
+                    <span id="modal-risk-badge" class="px-2 py-0.5 text-xs font-semibold rounded bg-red-950 text-red-300 border border-red-800">Risk Score: 0%</span>
+                </div>
+                <button onclick="closeDossierModal()" class="text-slate-400 hover:text-slate-100">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+
+            <!-- Modal Content (Grid Layout) -->
+            <div class="p-6 overflow-y-auto grid grid-cols-1 md:grid-cols-3 gap-6 bg-slate-950">
+                <!-- Col 1: Dossier Details & Mod Controls -->
+                <div class="space-y-4">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-indigo-400 border-b border-slate-800 pb-1">Dossier-Details</h3>
+                    
+                    <div class="bg-slate-900 p-3 rounded border border-slate-800 text-xs space-y-2">
+                        <div class="flex justify-between">
+                            <span class="text-slate-500">Twitch ID:</span>
+                            <span id="modal-twitch-id" class="font-mono text-slate-300">...</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-slate-500">Konto erstellt:</span>
+                            <span id="modal-created-at" class="text-slate-300">...</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-slate-500">Zuerst gesehen:</span>
+                            <span id="modal-first-seen" class="text-slate-300">...</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-slate-500">Vertrauenswert:</span>
+                            <span id="modal-trust-score" class="text-slate-300 font-bold text-emerald-400">...</span>
+                        </div>
+                    </div>
+
+                    <!-- Moderator Quick-Actions -->
+                    <div class="space-y-3">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-indigo-400 border-b border-slate-800 pb-1">Moderator-Steuerung</h3>
+                        
+                        <div class="flex items-center justify-between bg-slate-900 p-3 rounded border border-slate-800">
+                            <span class="text-xs text-slate-300 font-semibold">User Whitelisten</span>
+                            <button id="modal-whitelist-toggle-btn" onclick="toggleWhitelist()" class="px-3 py-1 rounded text-xs font-semibold transition border border-transparent">
+                                Aktivieren
+                            </button>
+                        </div>
+
+                        <div class="space-y-2">
+                            <label class="block text-xs font-semibold text-slate-400">Mod-Notizen (Aktennotiz):</label>
+                            <textarea id="modal-notes-area" rows="4" placeholder="Schreibe hier permanente Mod-Notizen..."
+                                      class="w-full bg-slate-900 border border-slate-800 rounded p-2 text-xs text-slate-100 placeholder-slate-600 focus:outline-none focus:border-indigo-500"></textarea>
+                            <button onclick="saveModNotes()" class="w-full bg-indigo-600 hover:bg-indigo-500 text-slate-100 text-xs font-semibold py-2 rounded transition shadow-lg shadow-indigo-950">
+                                Notizen speichern
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Col 2: Name History (Rebranding Checks) -->
+                <div class="space-y-4">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-amber-400 border-b border-slate-800 pb-1">Namenshistorie (Rebrands)</h3>
+                    <div id="modal-history-list" class="space-y-2 max-h-[45vh] overflow-y-auto pr-1">
+                        <!-- History entry templates -->
+                        <p class="text-xs text-slate-500 italic">Keine Namensänderungen erfasst.</p>
+                    </div>
+                </div>
+
+                <!-- Col 3: Live-Analysed Logs -->
+                <div class="space-y-4">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-pink-400 border-b border-slate-800 pb-1">Erfasste Chat-Logs</h3>
+                    <div id="modal-logs-list" class="space-y-2 max-h-[45vh] overflow-y-auto pr-1">
+                        <!-- ChatLog history list -->
+                        <p class="text-xs text-slate-500 italic">Keine Protokolle in der Datenbank vorhanden.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Script Layer -->
+    <script>
+        // API Base URL config - fallback to localhost if hosted as file
+        const apiBaseUrl = window.location.host ? `${window.location.protocol}//${window.location.host}` : "http://localhost:8000";
+        
+        // Active display filter state
+        let currentFilter = 'all';
+        let allLogs = [];
+        let stats = { all: 0, flagged: 0, doxxing: 0, phishing: 0, toxic: 0 };
+        let activeUserDossierId = null;
+
+        // Threat Meter Pie Chart Initialize
+        const ctx = document.getElementById('threatChart').getContext('2d');
+        const threatChart = new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+                labels: ['Sicher', 'Gefährlich'],
+                datasets: [{
+                    data: [100, 0],
+                    backgroundColor: ['#0f172a', '#ef4444'],
+                    borderColor: ['#334155', '#7f1d1d'],
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                plugins: { legend: { display: false } },
+                cutout: '75%',
+                responsive: true,
+                maintainAspectRatio: false
+            }
+        });
+
+        // Initialize WebSocket Connection
+        function connectWebSocket() {
+            const wsProtocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+            const wsHost = window.location.host ? window.location.host : "localhost:8000";
+            const wsUrl = `${wsProtocol}//${wsHost}/ws`;
+            
+            const socket = new WebSocket(wsUrl);
+
+            socket.onopen = () => {
+                document.getElementById('connection-status').innerText = "🟢 VERBUNDEN";
+                document.getElementById('connection-status').className = "text-emerald-400 font-semibold mt-1";
+                fetchHistoricalLogs();
+                fetchSystemMetrics();
+            };
+
+            socket.onmessage = (event) => {
+                const data = JSON.parse(event.data);
+                
+                if (data.type === "threat_alert") {
+                    addLogToFeed(data);
+                } else if (data.type === "user_update" && activeUserDossierId === data.twitch_id) {
+                    // Update open modal real-time if selected user was modified
+                    queryAndOpenUserDossier(data.twitch_id);
+                }
+            };
+
+            socket.onclose = () => {
+                document.getElementById('connection-status').innerText = "🔴 GETRENNT";
+                document.getElementById('connection-status').className = "text-red-400 font-semibold mt-1";
+                // Reconnect retry
+                setTimeout(connectWebSocket, 5000);
+            };
+        }
+
+        // Fetch System Metrics (Pi resources)
+        async function fetchSystemMetrics() {
+            try {
+                const res = await fetch(`${apiBaseUrl}/api/metrics`);
+                if (!res.ok) return;
+                const data = await res.json();
+                
+                // Update header dashboard resources
+                document.getElementById('sys-cpu-text').innerText = `${data.system.cpu_usage}%`;
+                document.getElementById('sys-cpu-bar').style.width = `${data.system.cpu_usage}%`;
+
+                document.getElementById('sys-ram-text').innerText = `${data.system.ram_usage}%`;
+                document.getElementById('sys-ram-bar').style.width = `${data.system.ram_usage}%`;
+
+                document.getElementById('sys-temp-text').innerText = `${data.system.cpu_temp} °C`;
+                document.getElementById('sys-temp-bar').style.width = `${Math.min(data.system.cpu_temp * 1.25, 100)}%`;
+                
+                // Update system indicator colors based on temperature
+                if (data.system.cpu_temp > 75) {
+                    document.getElementById('sys-temp-bar').className = "bg-red-500 h-1.5 transition-all duration-500";
+                } else if (data.system.cpu_temp > 55) {
+                    document.getElementById('sys-temp-bar').className = "bg-amber-500 h-1.5 transition-all duration-500";
+                } else {
+                    document.getElementById('sys-temp-bar').className = "bg-emerald-500 h-1.5 transition-all duration-500";
+                }
+
+                // Update database totals
+                document.getElementById('stat-flagged-count').innerText = data.database.total_flagged;
+                
+                // Keep polling metrics every 3 seconds
+                setTimeout(fetchSystemMetrics, 3000);
+            } catch (err) {
+                console.error("Failed fetching Pi metrics", err);
+                setTimeout(fetchSystemMetrics, 10000);
+            }
+        }
+
+        // Fetch logs during boot to seed UI
+        async function fetchHistoricalLogs() {
+            try {
+                const res = await fetch(`${apiBaseUrl}/api/logs?limit=50`);
+                if (!res.ok) return;
+                const logs = await res.json();
+                
+                // Empty existing items
+                const feed = document.getElementById('live-chat-feed');
+                const empty = document.getElementById('empty-feed-state');
+                if (logs.length > 0 && empty) empty.remove();
+                
+                logs.reverse().forEach(log => {
+                    const formattedEvent = {
+                        log_id: log.id,
+                        twitch_id: log.twitch_id,
+                        username: log.username,
+                        message_text: log.message_text,
+                        flagged_reason: log.flagged_reason,
+                        toxicity_score: log.toxicity_score,
+                        risk_score: log.risk_score,
+                        timestamp: log.timestamp
+                    };
+                    addLogToFeed(formattedEvent, false);
+                });
+                
+                refreshFilterBadges();
+            } catch (err) {
+                console.error("Failed querying historical logs", err);
+            }
+        }
+
+        // Process additions to live-feed view
+        function addLogToFeed(event, animate = true) {
+            // Unshift to client database cache
+            allLogs.unshift(event);
+            if (allLogs.length > 300) allLogs.pop(); // Cap client-side cache memory
+
+            // Adjust statistics tally
+            stats.all++;
+            if (event.flagged_reason) {
+                stats.flagged++;
+                const reason = event.flagged_reason.toLowerCase();
+                if (reason.includes('doxxing')) stats.doxxing++;
+                if (reason.includes('phishing') || reason.includes('link')) stats.phishing++;
+                if (reason.includes('toxic') || reason.includes('insult') || reason.includes('hate')) stats.toxic++;
+            }
+
+            refreshFilterBadges();
+            updateThreatMeterChart();
+
+            // Render on DOM if matches current view criteria
+            if (shouldShowOnCurrentFilter(event)) {
+                renderEventOnFeed(event, animate);
+            }
+        }
+
+        function shouldShowOnCurrentFilter(event) {
+            if (currentFilter === 'all') return true;
+            if (currentFilter === 'flagged' && event.flagged_reason) return true;
+            if (!event.flagged_reason) return false;
+            
+            const reason = event.flagged_reason.toLowerCase();
+            if (currentFilter === 'doxxing' && reason.includes('doxxing')) return true;
+            if (currentFilter === 'phishing' && (reason.includes('phishing') || reason.includes('link'))) return true;
+            if (currentFilter === 'toxic' && (reason.includes('toxic') || reason.includes('insult') || reason.includes('hate'))) return true;
+            
+            return false;
+        }
+
+        function renderEventOnFeed(event, animate) {
+            const feed = document.getElementById('live-chat-feed');
+            const emptyState = document.getElementById('empty-feed-state');
+            if (emptyState) emptyState.remove();
+
+            const isFlagged = !!event.flagged_reason;
+            const risk = event.risk_score || 0;
+            
+            let cardClass = "bg-slate-900 border border-slate-800 p-4 rounded flex justify-between gap-4 transition-all duration-300";
+            let borderStyle = "";
+            
+            if (isFlagged) {
+                if (risk >= 80) {
+                    cardClass += " bg-red-950/20 border-red-900/60 glow-red";
+                    borderStyle = "border-left: 4px solid #ef4444;";
+                } else if (risk >= 40) {
+                    cardClass += " bg-amber-950/20 border-amber-900/60";
+                    borderStyle = "border-left: 4px solid #f59e0b;";
+                } else {
+                    cardClass += " bg-slate-900 border-indigo-900/60";
+                    borderStyle = "border-left: 4px solid #6366f1;";
+                }
+            }
+
+            const linksMarkup = event.inspected_links && event.inspected_links.length > 0 
+                ? `<div class="mt-2 text-xs bg-slate-950 border border-slate-800 p-2 rounded space-y-1">
+                     <p class="font-semibold text-slate-400">🔗 Link-Inspektion:</p>
+                     ${event.inspected_links.map(l => `
+                        <div class="flex flex-col sm:flex-row justify-between gap-1">
+                            <span class="text-slate-500 break-all font-mono">${l.original_url}</span>
+                            <span class="${l.is_safe ? 'text-emerald-400' : 'text-red-400 font-bold'}">
+                                ➔ ${l.is_safe ? 'Safe' : '🚨 UNSAFE Phishing'} (${l.final_url})
+                            </span>
+                        </div>
+                     `).join('')}
+                   </div>`
+                : '';
+
+            const matchesMarkup = event.doxxing_matches && Object.keys(event.doxxing_matches).length > 0
+                ? `<div class="mt-2 text-xs bg-red-950/30 border border-red-900/60 p-2 rounded">
+                     <p class="font-bold text-red-400">🕵️ Leak-Treffer:</p>
+                     <ul class="list-disc pl-4 text-red-300 font-mono">
+                        ${Object.entries(event.doxxing_matches).map(([cat, m]) => `<li>${cat}: ${m.join(', ')}</li>`).join('')}
+                     </ul>
+                   </div>`
+                : '';
+
+            const dateStr = new Date(event.timestamp).toLocaleTimeString('de-DE');
+
+            const html = `
+                <div class="${cardClass}" style="${borderStyle}" id="log-msg-${event.log_id}">
+                    <div class="flex-1">
+                        <div class="flex items-center gap-2 mb-1.5 flex-wrap">
+                            <button onclick="queryAndOpenUserDossier('${event.twitch_id}')" class="text-slate-200 hover:text-indigo-400 font-bold text-sm cursor-pointer hover:underline">
+                                ${event.username}
+                            </button>
+                            <span class="text-slate-600 text-[10px] font-mono">${dateStr}</span>
+                            ${isFlagged ? `
+                                <span class="bg-red-500/25 border border-red-800 text-red-300 font-bold px-1.5 py-0.5 rounded text-[9px] uppercase tracking-wide">
+                                    ${event.flagged_reason}
+                                </span>` : ''}
+                        </div>
+                        <p class="text-slate-300 text-sm break-all font-mono selection:bg-red-500 selection:text-slate-100">${event.message_text}</p>
+                        ${linksMarkup}
+                        ${matchesMarkup}
+                    </div>
+                    <div class="flex flex-col justify-between items-end min-w-[70px]">
+                        <div class="text-right">
+                            <span class="text-[10px] uppercase font-bold text-slate-500 block">Risk Score</span>
+                            <span class="text-lg font-extrabold ${risk >= 75 ? 'text-red-500' : risk >= 40 ? 'text-amber-500' : 'text-slate-400'}">
+                                ${risk}%
+                            </span>
+                        </div>
+                        <button onclick="queryAndOpenUserDossier('${event.twitch_id}')" 
+                                class="text-[10px] text-indigo-400 hover:text-indigo-300 font-semibold uppercase hover:underline">
+                            Dossier ➔
+                        </button>
+                    </div>
+                </div>
+            `;
+
+            feed.insertAdjacentHTML('afterbegin', html);
+        }
+
+        // Handle Feed Filtering buttons
+        function setFilter(filterType) {
+            currentFilter = filterType;
+            
+            // Adjust buttons active design
+            document.querySelectorAll('#filter-buttons button').forEach(b => {
+                const isSelected = b.dataset.filter === filterType;
+                if (isSelected) {
+                    b.className = "filter-btn active bg-slate-800 hover:bg-slate-700 text-slate-100 text-left px-3 py-2 text-xs rounded border border-slate-700 font-semibold flex items-center justify-between";
+                } else {
+                    b.className = "filter-btn bg-slate-950 hover:bg-slate-800 text-slate-400 text-left px-3 py-2 text-xs rounded border border-transparent hover:border-slate-800 font-semibold flex items-center justify-between";
+                }
+            });
+
+            // Re-render chat container
+            const feed = document.getElementById('live-chat-feed');
+            feed.innerHTML = '';
+            
+            const matchedLogs = allLogs.filter(l => shouldShowOnCurrentFilter(l));
+            if (matchedLogs.length === 0) {
+                feed.innerHTML = `
+                    <div class="flex flex-col items-center justify-center h-full text-slate-600" id="empty-feed-state">
+                        <p class="text-sm">Keine Protokolle für den ausgewählten Filter vorhanden.</p>
+                    </div>
+                `;
+            } else {
+                matchedLogs.reverse().forEach(log => {
+                    renderEventOnFeed(log, false);
+                });
+            }
+        }
+
+        // Tally number counts next to filter buttons
+        function refreshFilterBadges() {
+            document.getElementById('badge-all').innerText = stats.all;
+            document.getElementById('badge-flagged').innerText = stats.flagged;
+            document.getElementById('badge-doxxing').innerText = stats.doxxing;
+            document.getElementById('badge-phishing').innerText = stats.phishing;
+            document.getElementById('badge-toxic').innerText = stats.toxic;
+        }
+
+        function updateThreatMeterChart() {
+            const unsafe = stats.flagged;
+            const safe = stats.all - stats.flagged;
+            
+            if (stats.all === 0) {
+                threatChart.data.datasets[0].data = [100, 0];
+            } else {
+                threatChart.data.datasets[0].data = [safe, unsafe];
+            }
+            threatChart.update();
+        }
+
+        // User Search input handler
+        async function performUserSearch() {
+            const input = document.getElementById('user-search-input').value.trim();
+            const err = document.getElementById('search-error');
+            err.classList.add('hidden');
+
+            if (!input) return;
+
+            try {
+                const success = await queryAndOpenUserDossier(input);
+                if (!success) {
+                    err.innerText = "User im System nicht vorhanden.";
+                    err.classList.remove('hidden');
+                } else {
+                    document.getElementById('user-search-input').value = "";
+                }
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        // Retrieve and Open User Dossier Detail Modal
+        async function queryAndOpenUserDossier(usernameOrId) {
+            try {
+                const res = await fetch(`${apiBaseUrl}/api/users/${usernameOrId}`);
+                if (!res.ok) return false;
+                const dossier = await res.json();
+                
+                activeUserDossierId = dossier.user.twitch_id;
+
+                // Load Header Badges
+                document.getElementById('modal-username').innerText = dossier.user.current_username;
+                
+                const wlBadge = document.getElementById('modal-whitelist-badge');
+                if (dossier.user.is_whitelisted) {
+                    wlBadge.classList.remove('hidden');
+                } else {
+                    wlBadge.classList.add('hidden');
+                }
+
+                const riskBadge = document.getElementById('modal-risk-badge');
+                riskBadge.innerText = `Risk Score: ${dossier.user.risk_score}%`;
+                if (dossier.user.risk_score >= 75) {
+                    riskBadge.className = "px-2 py-0.5 text-xs font-semibold rounded bg-red-950 text-red-300 border border-red-800";
+                } else if (dossier.user.risk_score >= 40) {
+                    riskBadge.className = "px-2 py-0.5 text-xs font-semibold rounded bg-amber-950 text-amber-300 border border-amber-800";
+                } else {
+                    riskBadge.className = "px-2 py-0.5 text-xs font-semibold rounded bg-slate-800 text-slate-300 border border-slate-700";
+                }
+
+                // Load Details Box
+                document.getElementById('modal-twitch-id').innerText = dossier.user.twitch_id;
+                document.getElementById('modal-created-at').innerText = dossier.user.account_created_at ? new Date(dossier.user.account_created_at).toLocaleDateString('de-DE') : 'Unbekannt';
+                document.getElementById('modal-first-seen').innerText = new Date(dossier.user.first_seen_at).toLocaleDateString('de-DE');
+                document.getElementById('modal-trust-score').innerText = `${dossier.user.trust_score}%`;
+                
+                // Toggle Button styling
+                const wlBtn = document.getElementById('modal-whitelist-toggle-btn');
+                if (dossier.user.is_whitelisted) {
+                    wlBtn.innerText = "Deaktivieren";
+                    wlBtn.className = "px-3 py-1 rounded text-xs font-semibold transition border bg-red-950/80 hover:bg-red-900 border-red-800 text-red-200";
+                } else {
+                    wlBtn.innerText = "Aktivieren";
+                    wlBtn.className = "px-3 py-1 rounded text-xs font-semibold transition border bg-emerald-950/80 hover:bg-emerald-900 border-emerald-800 text-emerald-200";
+                }
+
+                // Load Notes
+                document.getElementById('modal-notes-area').value = dossier.user.mod_notes || "";
+
+                // Load Username Rebranding History
+                const historyList = document.getElementById('modal-history-list');
+                historyList.innerHTML = '';
+                if (dossier.history.length === 0) {
+                    historyList.innerHTML = `<p class="text-xs text-slate-500 italic">Keine Namensänderungen erfasst.</p>`;
+                } else {
+                    dossier.history.forEach(h => {
+                        const dateStr = new Date(h.changed_at).toLocaleDateString('de-DE');
+                        historyList.insertAdjacentHTML('beforeend', `
+                            <div class="bg-slate-900 p-2.5 rounded border border-slate-800 text-xs flex justify-between items-center">
+                                <span class="text-slate-400 font-bold line-through">${h.old_username}</span>
+                                <span class="text-slate-600 font-mono text-[10px]">${dateStr}</span>
+                            </div>
+                        `);
+                    });
+                }
+
+                // Load User Logs
+                const logsList = document.getElementById('modal-logs-list');
+                logsList.innerHTML = '';
+                if (dossier.logs.length === 0) {
+                    logsList.innerHTML = `<p class="text-xs text-slate-500 italic">Keine Logs vorhanden.</p>`;
+                } else {
+                    dossier.logs.forEach(l => {
+                        const dateStr = new Date(l.timestamp).toLocaleTimeString('de-DE');
+                        const isFlagged = !!l.flagged_reason;
+                        const risk = l.risk_at_time;
+
+                        let pill = "";
+                        if (isFlagged) {
+                            pill = `<span class="bg-red-950 border border-red-900 text-red-400 text-[8px] font-bold uppercase rounded px-1">${l.flagged_reason}</span>`;
+                        }
+
+                        logsList.insertAdjacentHTML('beforeend', `
+                            <div class="bg-slate-900 p-2.5 rounded border border-slate-800 text-xs space-y-1.5 hover:border-slate-700 transition">
+                                <div class="flex justify-between items-center">
+                                    <span class="text-[10px] text-slate-500">${dateStr}</span>
+                                    <div class="flex items-center gap-1.5">
+                                        ${pill}
+                                        <span class="font-extrabold text-[10px] ${risk >= 75 ? 'text-red-400' : 'text-slate-400'}">${risk}%</span>
+                                    </div>
+                                </div>
+                                <p class="text-slate-300 font-mono text-xs break-all">${l.message_text}</p>
+                            </div>
+                        `);
+                    });
+                }
+
+                // Unhide the popup
+                document.getElementById('dossier-modal').classList.remove('hidden');
+                return true;
+            } catch (err) {
+                console.error("Dossier retrieval error", err);
+                return false;
+            }
+        }
+
+        function closeDossierModal() {
+            document.getElementById('dossier-modal').classList.add('hidden');
+            activeUserDossierId = null;
+        }
+
+        // API Call: Save Permanent Admin Annotations
+        async function saveModNotes() {
+            if (!activeUserDossierId) return;
+            const notes = document.getElementById('modal-notes-area').value;
+
+            try {
+                const res = await fetch(`${apiBaseUrl}/api/users/${activeUserDossierId}/notes`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ notes: notes })
+                });
+
+                if (res.ok) {
+                    alert("Notizen erfolgreich in User-Akte gespeichert!");
+                } else {
+                    alert("Speichern der Notizen fehlgeschlagen.");
+                }
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        // API Call: Toggle Whitelist Flag
+        async function toggleWhitelist() {
+            if (!activeUserDossierId) return;
+            const isWhitelisted = document.getElementById('modal-whitelist-badge').classList.contains('hidden'); // True if hidden, meaning we want to enable it
+
+            try {
+                const res = await fetch(`${apiBaseUrl}/api/users/${activeUserDossierId}/whitelist`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ is_whitelisted: isWhitelisted })
+                });
+
+                if (res.ok) {
+                    const data = await res.json();
+                    queryAndOpenUserDossier(activeUserDossierId);
+                } else {
+                    alert("Whitelist-Status konnte nicht geändert werden.");
+                }
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        // Clean UI log feeds
+        function clearFeed() {
+            document.getElementById('live-chat-feed').innerHTML = `
+                <div class="flex flex-col items-center justify-center h-full text-slate-500" id="empty-feed-state">
+                    <p class="text-sm">Feed wurde manuell geleert. Warte auf neue Aktivitäten...</p>
+                </div>
+            `;
+            allLogs = [];
+            stats = { all: 0, flagged: 0, doxxing: 0, phishing: 0, toxic: 0 };
+            refreshFilterBadges();
+            updateThreatMeterChart();
+        }
+
+        // Boot and execute WebSocket Handlers
+        connectWebSocket();
+    </script>
+</body>
+</html>

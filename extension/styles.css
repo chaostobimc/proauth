@@ -1,0 +1,132 @@
+/* Twitch Threat Hub CSS Injector Override */
+
+/* Flagged Threat Message Container Overrides */
+.flagged-danger-msg {
+    background-color: rgba(239, 68, 68, 0.08) !important;
+    border-left: 4px solid #ef4444 !important;
+    padding-left: 8px !important;
+    transition: background-color 0.3s ease, border-left 0.3s ease;
+}
+
+.flagged-warning-msg {
+    background-color: rgba(245, 158, 11, 0.06) !important;
+    border-left: 4px solid #f59e0b !important;
+    padding-left: 8px !important;
+    transition: background-color 0.3s ease, border-left 0.3s ease;
+}
+
+/* Real-Time Risk Badges */
+.threat-badge {
+    display: inline-block;
+    font-family: monospace;
+    font-size: 10px;
+    font-weight: 900;
+    padding: 1px 4px;
+    border-radius: 3px;
+    margin-right: 6px;
+    vertical-align: middle;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.threat-badge-high {
+    background-color: #7f1d1d !important;
+    color: #fca5a5 !important;
+    border: 1px solid #b91c1c !important;
+}
+
+.threat-badge-med {
+    background-color: #78350f !important;
+    color: #fde68a !important;
+    border: 1px solid #d97706 !important;
+}
+
+.threat-badge-low {
+    background-color: #1e293b !important;
+    color: #cbd5e1 !important;
+    border: 1px solid #475569 !important;
+}
+
+/* Shield Blur Protection (Doxxing / Extreme Slurs) */
+.threat-blur {
+    filter: blur(5.5px);
+    transition: filter 0.25s ease-out;
+    cursor: pointer;
+    user-select: none;
+}
+
+.threat-blur:hover {
+    filter: blur(0px) !important;
+    user-select: text;
+}
+
+/* Tooltip Card for Unshortened Links Preview */
+.unshorten-tooltip-card {
+    position: absolute;
+    background-color: #0f172a !important;
+    border: 1px solid #1e293b !important;
+    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.4), 0 4px 6px -4px rgba(0, 0, 0, 0.4);
+    border-radius: 6px;
+    padding: 10px 12px;
+    width: 280px;
+    font-family: system-ui, -apple-system, sans-serif;
+    color: #f1f5f9 !important;
+    font-size: 11px;
+    line-height: 1.4;
+    z-index: 10000;
+    pointer-events: none;
+    transition: opacity 0.15s ease-in-out;
+    opacity: 0;
+}
+
+.unshorten-tooltip-card.visible {
+    opacity: 1;
+}
+
+.unshorten-tooltip-title {
+    font-weight: 700;
+    color: #6366f1;
+    text-transform: uppercase;
+    font-size: 9px;
+    letter-spacing: 0.5px;
+    margin-bottom: 4px;
+}
+
+/* Injected Quick Panel within Twitch User Card */
+.th-quick-panel {
+    background-color: #090d16 !important;
+    border: 1px solid #1e293b !important;
+    border-radius: 6px;
+    padding: 12px;
+    margin-top: 10px;
+    font-family: system-ui, sans-serif;
+}
+
+.th-panel-row {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 4px;
+    font-size: 11px;
+}
+
+.th-panel-label {
+    color: #64748b;
+}
+
+.th-panel-value {
+    color: #f1f5f9;
+    font-weight: 600;
+}
+
+.th-panel-notes {
+    font-size: 10px;
+    color: #94a3b8;
+    background-color: #020617;
+    padding: 6px;
+    border-radius: 4px;
+    border: 1px solid #0f172a;
+    margin-top: 6px;
+    white-space: pre-wrap;
+    max-height: 50px;
+    overflow-y: auto;
+}
